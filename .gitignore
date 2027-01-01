@@ -1,0 +1,6 @@
+# 忽略本地产物与 IDE/系统文件
+.workbuddy/
+*.bak
+*.prev
+.DS_Store
+Thumbs.db

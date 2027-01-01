@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>印鉴工坊 · 电子印章生成器</title>
+  <meta name="description" content="电子印章生成器：支持圆形公章、双圈章、椭圆章、方形章、个人名章、长方形章与花边章，红色/蓝色印泥，内容、字体、字号自由定制，高清透明 PNG 导出。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23C22D24'/%3E%3Crect x='7' y='7' width='50' height='50' rx='9' fill='none' stroke='%23FFF3E4' stroke-width='2' opacity='.6'/%3E%3Ctext x='32' y='45' font-family='SimSun,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23FFF6EA'%3E%E5%8D%B0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" data-mode="red">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">印</div>
+        <div class="brand-text">
+          <h1>印鉴工坊</h1>
+          <p>电子印章生成器 · SEAL STUDIO</p>
+        </div>
+      </div>
+      <div class="topbar-quote" aria-hidden="true">方寸之间，自有章法</div>
+      <div class="topbar-actions">
+        <button type="button" class="btn ghost" id="btnCopy" title="复制透明底印章图像到剪贴板">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+          <span>复制图像</span>
+        </button>
+        <button type="button" class="btn primary" id="btnExport" title="导出高清 PNG（Ctrl / ⌘ + S）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+          <span>导出印章</span>
+          <em>PNG</em>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- 左侧：形制与模板 -->
+      <aside class="panel left-panel" aria-label="印章样式与模板">
+        <section class="panel-block">
+          <div class="section-head">
+            <h2>印章形制</h2>
+            <span class="count">8 种样式</span>
+          </div>
+          <div class="style-grid" id="styleGrid"></div>
+        </section>
+        <section class="panel-block">
+          <div class="section-head">
+            <h2>常用模板</h2>
+            <span class="count">一键套用</span>
+          </div>
+          <div class="preset-list" id="presetList"></div>
+        </section>
+      </aside>
+
+      <!-- 中间：实时预览 -->
+      <section class="stage" aria-label="印章实时预览">
+        <div class="stage-bar">
+          <div class="stage-title">
+            <span id="stageStyleName">圆形公章</span>
+            <span class="title-sep">/</span>
+            <span class="preset-pill" id="stagePresetName">企业公章</span>
+          </div>
+          <div class="stage-bg-tools">
+            <span class="tool-label">衬底</span>
+            <div class="mini-seg" id="bgSeg" role="group" aria-label="预览衬底">
+              <button type="button" data-bg="checker" class="active">透明</button>
+              <button type="button" data-bg="paper">纸感</button>
+              <button type="button" data-bg="dark">墨色</button>
+            </div>
+            <button type="button" class="link-btn" id="btnResetPos" hidden>复位文字位置</button>
+          </div>
+        </div>
+        <div class="stage-main" id="stageMain">
+          <div class="stage-slogan" aria-hidden="true">方寸之间 · 自有章法</div>
+          <div class="canvas-holder bg-checker" id="canvasHolder">
+            <canvas id="previewCanvas" aria-label="电子印章实时预览"></canvas>
+          </div>
+        </div>
+        <div class="stage-foot">
+          <div class="foot-group">
+            <span class="ink-dot" id="footInkDot"></span>
+            <span id="footInkName">朱砂红</span>
+            <span class="foot-code" id="footInkHex">#D02B1E</span>
+            <span class="foot-sep foot-tip-sep"></span>
+            <span class="foot-tip">拖动印章内文字可移位 · 双击复位</span>
+          </div>
+          <div class="foot-group foot-right">
+            <span id="footDims">3000 × 3000 px</span>
+            <span class="foot-sep"></span>
+            <span>高清 PNG · 本地生成</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧：属性面板 -->
+      <aside class="panel right-panel" id="inspector" aria-label="印章属性设置">
+        <section class="prop-section">
+          <div class="prop-title">
+            <h2>印泥颜色</h2>
+            <span class="prop-sub">红蓝双色系</span>
+          </div>
+          <div class="color-mode" id="colorModeSeg" role="group" aria-label="印泥色系">
+            <button type="button" data-mode="red" class="active"><span class="mode-dot"></span>红色印泥</button>
+            <button type="button" data-mode="blue"><span class="mode-dot"></span>蓝色印泥</button>
+          </div>
+          <div class="swatch-line">
+            <div class="swatch-row" id="swatchRow"></div>
+            <label class="swatch custom-swatch" id="customSwatch" title="自定义印泥颜色">
+              <input type="color" id="customColor" value="#d02b1e" aria-label="自定义印泥颜色">
+              <span class="custom-plus">+</span>
+            </label>
+          </div>
+          <div class="color-meta">
+            <span class="color-name" id="colorName">朱砂红</span>
+            <span class="color-hex" id="colorHex">#D02B1E</span>
+          </div>
+        </section>
+
+        <section class="prop-section">
+          <div class="prop-title">
+            <h2>文字内容</h2>
+            <span class="prop-sub">随形制切换图层</span>
+          </div>
+          <div class="content-fields" id="contentFields"></div>
+        </section>
+
+        <section class="prop-section">
+          <div class="prop-title">
+            <h2>字体与字号</h2>
+            <span class="prop-sub">支持上传本地字体</span>
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="fontSelect">印章字体</label></div>
+            <div class="select-wrap">
+              <select id="fontSelect" aria-label="印章字体"></select>
+            </div>
+          </div>
+          <div class="font-row">
+            <div class="mini-seg compact" id="weightSeg" role="group" aria-label="字重">
+              <button type="button" data-weight="bold" class="active">加粗</button>
+              <button type="button" data-weight="normal">常规</button>
+            </div>
+            <button type="button" class="btn-upload" id="btnUploadFont">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5m0 0L8 9m4-4l4 4M5 19h14"/></svg>
+              <span>上传本地字体</span>
+            </button>
+          </div>
+          <p class="micro-hint">支持 TTF / OTF / WOFF，字体仅在当前浏览器本地加载，不会上传。</p>
+
+          <div class="range-row" id="row_letterSpacing">
+            <div class="range-head">
+              <label for="r_letterSpacing">字间距</label>
+              <output id="r_letterSpacing_out" for="r_letterSpacing">8 px</output>
+            </div>
+            <input type="range" id="r_letterSpacing" data-bind="letterSpacing" data-unit=" px" min="0" max="80" step="1" value="8">
+          </div>
+
+          <div class="size-block">
+            <div class="sub-title">字号大小 <span>各文字图层可独立微调</span></div>
+            <div id="sizeSliders"></div>
+          </div>
+        </section>
+
+        <section class="prop-section">
+          <div class="prop-title">
+            <h2>版式细节</h2>
+            <span class="prop-sub">边框与构图</span>
+          </div>
+          <div class="range-row" style="margin-top:2px">
+            <div class="range-head">
+              <label for="r_borderWidth">边框粗细</label>
+              <output id="r_borderWidth_out" for="r_borderWidth">28 px</output>
+            </div>
+            <input type="range" id="r_borderWidth" data-bind="borderWidth" data-unit=" px" min="14" max="40" step="1" value="28">
+          </div>
+          <div id="geometryControls"></div>
+        </section>
+
+        <section class="prop-section">
+          <div class="prop-title">
+            <h2>印面效果</h2>
+            <span class="prop-sub">姿态与印泥质感</span>
+          </div>
+          <div class="range-row" style="margin-top:2px">
+            <div class="range-head">
+              <label for="r_rotation">印章倾斜</label>
+              <output id="r_rotation_out" for="r_rotation">0°</output>
+            </div>
+            <input type="range" id="r_rotation" data-bind="rotation" data-unit="°" min="-180" max="180" step="1" value="0">
+            <div class="range-ends">
+              <span>−180°</span>
+              <button type="button" class="link-btn" id="btnStraighten">回正</button>
+              <span>+180°</span>
+            </div>
+          </div>
+          <div class="range-row">
+            <div class="range-head">
+              <label for="r_roughness">印泥质感</label>
+              <div class="range-head-right">
+                <output id="r_roughness_out" for="r_roughness">30</output>
+                <button type="button" class="text-btn" id="btnReseed" title="随机更换一种印泥纹理">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 5v3.5h3.5M4 13a8 8 0 0 0 14.3 4.2L20 15.5M20 19v-3.5h-3.5"/></svg>
+                  <span>换纹理</span>
+                </button>
+              </div>
+            </div>
+            <input type="range" id="r_roughness" data-bind="roughness" min="0" max="100" step="1" value="30">
+            <div class="range-ends subtle"><span>光洁</span><span>自然</span><span>斑驳</span></div>
+          </div>
+          <div class="range-row">
+            <div class="range-head">
+              <label for="r_opacity">印泥浓度</label>
+              <output id="r_opacity_out" for="r_opacity">100%</output>
+            </div>
+            <input type="range" id="r_opacity" data-bind="opacity" data-unit="%" min="5" max="100" step="1" value="100">
+          </div>
+        </section>
+
+        <button type="button" class="btn-reset" id="btnReset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6"/><path d="M4.5 15a8 8 0 1 0 1.7-8.3L4 10"/></svg>
+          <span>重置当前样式</span>
+        </button>
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>所有渲染与导出均在本地浏览器完成，印章图像不会上传服务器。请确保印章内容与使用符合相关法律法规。</span>
+        </p>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 导出弹窗 -->
+  <div class="modal-overlay" id="exportModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <span class="modal-seal" aria-hidden="true">印</span>
+          <div>
+            <h2 id="exportTitle">导出电子印章</h2>
+            <p>选择清晰度与背景，即刻保存 PNG</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="关闭导出弹窗">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="export-summary">
+        <div class="thumb-box"><canvas id="exportThumb" aria-hidden="true"></canvas></div>
+        <div class="export-summary-text">
+          <strong id="exportStampName">企业公章</strong>
+          <span id="exportStampInfo">圆形公章 · 红色印泥 · 朱砂红</span>
+        </div>
+      </div>
+
+      <div class="modal-field">
+        <div class="modal-label"><span>导出尺寸</span><span class="modal-dim" id="exportDims">3000 × 3000 px</span></div>
+        <div class="size-options" id="exportSizes">
+          <label class="size-opt">
+            <input type="radio" name="exportSize" value="1200">
+            <span class="size-card"><b>1200 px</b><i>轻巧分享</i></span>
+          </label>
+          <label class="size-opt">
+            <input type="radio" name="exportSize" value="2000">
+            <span class="size-card"><b>2000 px</b><i>高清文档</i></span>
+          </label>
+          <label class="size-opt">
+            <input type="radio" name="exportSize" value="3000" checked>
+            <span class="size-card"><b>3000 px</b><i>超清印刷</i></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-field">
+        <div class="modal-label"><span>画面背景</span><span class="modal-dim">PNG 格式</span></div>
+        <div class="mini-seg wide" id="exportBgSeg" role="group" aria-label="导出背景">
+          <button type="button" data-export-bg="transparent" class="active">透明背景</button>
+          <button type="button" data-export-bg="white">白色背景</button>
+        </div>
+      </div>
+
+      <div class="modal-field">
+        <label class="modal-label" for="exportFilename">文件名</label>
+        <div class="filename-wrap">
+          <input type="text" id="exportFilename" value="电子印章_企业公章_红" maxlength="60" spellcheck="false" autocomplete="off">
+          <span>.png</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="modalCancel">取消</button>
+        <button type="button" class="btn primary" id="btnDoExport">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+          <span>导出 PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+  <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+  <script src="app.js"></script>
+</body>
+</html>
